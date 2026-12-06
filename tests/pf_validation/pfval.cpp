@@ -17,6 +17,7 @@
 #include <random>
 #include <string>
 #include <vector>
+#include <omp.h>
 #include "sph.hpp"
 
 extern "C" {
@@ -644,12 +645,15 @@ static void sph_advance(SPH &S, double tend, double dtout, std::function<void()>
       static long it = 0;
       if (it++ % long(num("debug", 0)) == 0) {
         double vm = 0, am = 0, rmn = 1e30, rmx = -1e30;
+        int ia = 0;
         for (int i = 0; i < S.n; i++) {
           vm = std::max(vm, std::sqrt(S.v[3 * i] * S.v[3 * i] + S.v[3 * i + 1] * S.v[3 * i + 1] + S.v[3 * i + 2] * S.v[3 * i + 2]));
-          am = std::max(am, std::sqrt(S.a[3 * i] * S.a[3 * i] + S.a[3 * i + 1] * S.a[3 * i + 1] + S.a[3 * i + 2] * S.a[3 * i + 2]));
+          double ai = std::sqrt(S.a[3 * i] * S.a[3 * i] + S.a[3 * i + 1] * S.a[3 * i + 1] + S.a[3 * i + 2] * S.a[3 * i + 2]);
+          if (ai > am) am = ai, ia = i;
           rmn = std::min(rmn, S.rho[i]), rmx = std::max(rmx, S.rho[i]);
         }
-        fprintf(stderr, "it %ld t %.4e dt %.3e vmax %.3e amax %.3e rho %.1f..%.1f\n", it, S.t, dt, vm, am, rmn, rmx);
+        fprintf(stderr, "it %ld t %.4e dt %.3e vmax %.3e amax %.3e at (%.3e %.3e %.3e) rho %.1f..%.1f\n", it, S.t, dt, vm, am, S.x[3 * ia],
+                S.x[3 * ia + 1], S.x[3 * ia + 2], rmn, rmx);
       }
     }
     if (damp > 0) for (auto &q : S.v) q *= std::exp(-damp * dt);
@@ -794,6 +798,7 @@ static void test_sph_impact()
     for (int i = 0; i < S.n; i++) r[i] = std::hypot(S.x[3 * i], S.x[3 * i + 1]), zmin = std::min(zmin, S.x[3 * i + 2]);
     fprintf(fp, "%.5e,%.4f,%.5e,%.5e,%.5e,%.5e,%.4e\n", S.t, S.t / tau, quantile(r, 0.5), quantile(r, 0.9), quantile(r, 0.99),
             quantile(r, 1.0), zmin);
+    fflush(fp);
     if (isnap < snaps.size() && S.t / tau >= snaps[isnap]) {
       char fn[32];
       snprintf(fn, sizeof fn, "_T%.2f.csv", snaps[isnap++]);
@@ -803,6 +808,76 @@ static void test_sph_impact()
   sph_advance(S, num("Tend", 0.8) * tau, num("dTout", 0.005) * tau, out);
   fclose(fp);
   printf("sph_impact: n %d  d0/dx %.1f  We %.0f  tau %.3e s  done\n", S.n, dv / S.dx, We, tau);
+}
+
+// largest connected fraction (links shorter than 1.5 dx)
+static double largest_cluster(SPH &S)
+{
+  std::vector<int> par(S.n);
+  std::iota(par.begin(), par.end(), 0);
+  std::function<int(int)> find = [&](int i) { while (par[i] != i) i = par[i] = par[par[i]]; return i; };
+  std::vector<std::vector<std::pair<int, int>>> links(omp_get_max_threads());
+  const double lmax = 1.5 * S.dx;
+  S.pairs([&](int i, int j, const double *, double r) {
+    if (i < j && r < lmax) links[omp_get_thread_num()].emplace_back(i, j);
+  });
+  for (auto &lt : links)
+    for (auto &l : lt) par[find(l.first)] = find(l.second);
+  std::vector<int> cnt(S.n, 0);
+  int best = 0;
+  for (int i = 0; i < S.n; i++) best = std::max(best, ++cnt[find(i)]);
+  return double(best) / S.n;
+}
+// Pilobolus burst disc + tether, sporangium frame (design 7.17 H): sphere at rest at
+// x = rs, the sap disc behind it expands radially; tether pulls toward -x
+static void test_sph_disc()
+{
+  SPH S = sph_setup();
+  const double V = num("V", 20) * 1e-12, a0 = num("a0", 0.3e-3), rs = num("rs", 0.3e-3), Ur = num("Ur", 40);
+  const double dt_th = num("dt_th", 125e-6), Tth = num("tether", 1) * S.sigma * M_PI * dt_th / 2;
+  const double th = V / (M_PI * a0 * a0);
+  cubic(S, {-th, -a0 - S.dx, -a0 - S.dx}, {0, a0 + S.dx, a0 + S.dx}, [&](double, double y, double z) { return y * y + z * z <= a0 * a0; });
+  for (int i = 0; i < S.n; i++) S.v[3 * i + 1] = Ur * S.x[3 * i + 1] / a0, S.v[3 * i + 2] = Ur * S.x[3 * i + 2] / a0;
+  if (num("nosigma", 0) > 0) S.s = 0;
+  S.constrain = [&](SPH &P) { // free-slip sphere
+    for (int i = 0; i < P.n; i++) {
+      double *x = &P.x[3 * i], *v = &P.v[3 * i], d[3] = {x[0] - rs, x[1], x[2]};
+      double r = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+      if (r >= rs || r == 0) continue;
+      double vn = 0;
+      for (int k = 0; k < 3; k++) d[k] /= r, vn += v[k] * d[k];
+      for (int k = 0; k < 3; k++) x[k] = (k == 0 ? rs : 0) + d[k] * rs;
+      if (vn < 0) for (int k = 0; k < 3; k++) v[k] -= vn * d[k];
+    }
+  };
+  const double rsel = std::max(0.5 * dt_th, 1.5 * S.dx);
+  S.force = [&](SPH &P) { // tether: total Tth toward -x on the near-axis particles
+    if (Tth <= 0) return;
+    std::vector<int> sel;
+    for (int i = 0; i < P.n; i++) if (std::hypot(P.x[3 * i + 1], P.x[3 * i + 2]) < rsel) sel.push_back(i);
+    for (int i : sel) P.a[3 * i] -= Tth / (sel.size() * P.m);
+  };
+  FILE *fp = open_out("sph_disc.csv");
+  fprintf(fp, "# n %d V %.3e th %.3e th/dx %.2f a0 %.3e Ur %.1f tether %.3e N c0 %.1f scal %.2f s %.3e\nt,r50,r90,r99,xc,vxc,big\n", S.n, V, th, th / S.dx,
+          a0, Ur, Tth, S.c0, S.scal, S.s);
+  std::vector<double> snaps = {0, 1e-4, 2e-4, 3e-4, 4.5e-4, 5.5e-4};
+  size_t isnap = 0;
+  const std::string base = str("out", "sph_disc.csv");
+  auto out = [&]() {
+    std::vector<double> r(S.n);
+    double xc = 0, vc = 0;
+    for (int i = 0; i < S.n; i++) r[i] = std::hypot(S.x[3 * i + 1], S.x[3 * i + 2]), xc += S.x[3 * i] / S.n, vc += S.v[3 * i] / S.n;
+    fprintf(fp, "%.5e,%.5e,%.5e,%.5e,%.5e,%.4e,%.4f\n", S.t, quantile(r, 0.5), quantile(r, 0.9), quantile(r, 0.99), xc, vc, largest_cluster(S));
+    fflush(fp);
+    if (isnap < snaps.size() && S.t >= snaps[isnap] - 1e-12) {
+      char fn[32];
+      snprintf(fn, sizeof fn, "_t%03.0f.csv", snaps[isnap++] * 1e6);
+      dump_xyz(S, base.substr(0, base.size() - 4) + fn);
+    }
+  };
+  sph_advance(S, num("tend", 6e-4), num("dtout", 5e-6), out);
+  fclose(fp);
+  printf("sph_disc: n %d  V %.0f nL  th/dx %.1f  tether %.1f uN  done\n", S.n, V * 1e12, th / S.dx, Tth * 1e6);
 }
 
 int main(int argc, char **argv)
@@ -828,6 +903,7 @@ int main(int argc, char **argv)
   else if (t == "sph_rp") test_sph_rp();
   else if (t == "sph_tc") test_sph_tc();
   else if (t == "sph_impact") test_sph_impact();
+  else if (t == "sph_disc") test_sph_disc();
   else {
     fprintf(stderr, "unknown test %s\n", t.c_str());
     return 1;

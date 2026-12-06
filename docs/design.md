@@ -1746,3 +1746,52 @@ V: no surface tension (s = 0) and no tether, to say which physics
 produces each metric. A prior estimate already says (2) may fail: 14 µN
 on 20 µg gives Δv ≈ 0.3 m/s in 440 µs against the measured 2.4 m/s, so
 air drag on the expanded sheet would be needed.
+
+#### Results (2026-12-06): the SPH prototype fails V1 and V2; H not run
+
+**V1 Taylor–Culick: fail at every thickness** (`docs/img/sph_validation_v1.png`,
+`tests/pf_validation/val_analyse.py`). Edge speed after the start-up, dx 10 µm, c₀ 50 m/s:
+
+| h/dx | V_TC (m/s) | SPH (m/s) | ratio |
+|---|---|---|---|
+| 2 | 2.68 | 1.74 | 0.65 |
+| 3 | 2.19 | 1.19 | 0.55 |
+| 4 | 1.90 | 0.96 | 0.51 |
+| 6 | 1.55 | 0.73 | 0.47 |
+| 8 | 1.34 | 0.72 | 0.54 |
+
+The h/dx 2–4 retractions are straight lines over 15–40 h/V_TC, so this is
+the steady speed, not a transient (h/dx 6–8 only reach 5–8 h/V_TC). Controls
+at h/dx 4: c₀ 100 m/s gives 0.53, doubling σ gives 0.57 (relative to
+√2 V_TC). The edge pulls with ≈ 0.3 σ while the same calibration gives σ
+for the drop oscillation: the pair-force surface tension is not one
+material constant but depends on the geometry (and on c₀). Not a
+resolution effect: no trend toward 1 with h/dx.
+
+**V2 drop on a small target: fail, all six runs diverge before t_max.**
+We 410 and 810 at d₀/dx 20, 30, 40 end in SIGBUS (particles thrown off)
+between 0.05 and 0.2 τ, before the maximum at 0.4 τ. Diagnostics
+(We 810, d₀/dx 20): the peak acceleration sits at the sheet rim, not at the
+target, and the density spreads to 0.74–1.1 ρ₀ by 0.1 τ. At these
+resolutions the sheet is less than one particle thick (the experimental
+26–39 µm against dx 92–185 µm); continuity density in a single-layer
+sheet that is being stretched drops, the pressure goes negative, and the
+sheet tears apart (tensile instability). This is the regime the Pilobolus
+sheet would be in (film/dx 0.1–0.7).
+
+**H not run.** The protocol made H conditional on a model that passes V1 and
+V2: the rim radius and break-up both rest on the edge tension (V1) and on
+an under-resolved sheet staying intact (V2), so H numbers from this model
+could not support or refute the hypothesis. The earlier result stands
+that the DEM parcels cannot do it either.
+
+**Consequence.** Neither particle model (DEM parcels, this WCSPH) is
+validated for the sap sheet. A thin-sheet method that passes V1/V2 is
+needed before H means anything. The natural candidate is two-phase VOF
+with adaptive refinement (Basilisk): Taylor–Culick and drop-on-target
+sheets are standard cases for it, the 1–7 µm film is reachable with
+local refinement, and the Pilobolus sheet is axisymmetric about the
+flight axis, so a 2D-axisymmetric run with air (which the lag metric
+needs anyway, see the estimate above) is cheap. Fixes inside SPH
+(free-surface-aware CSF tension, δ-SPH, particle shifting) would still
+leave the film at ≪ 1 particle.

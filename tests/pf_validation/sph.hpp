@@ -18,6 +18,7 @@ struct SPH {
   double dx, rho0, c0, mu, sigma, hfac = 1.3, Hpf = 4.0, scal = 30.96; // scal: sigma_eff / s of the pair force
   std::array<double, 3> g{};                     // body acceleration
   std::function<void(SPH &)> constrain;          // applied after each drift (walls)
+  std::function<void(SPH &)> force;              // adds external accelerations to a
   double h, m, s, H, cutoff;
   int n = 0;
   double t = 0;
@@ -140,6 +141,7 @@ struct SPH {
     if (acc)
       for (int i = 0; i < n; i++)
         for (int k = 0; k < 3; k++) a[3 * i + k] += g[k];
+    if (acc && force) force(*this);
   }
   double dtmax() const
   {
