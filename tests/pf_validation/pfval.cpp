@@ -622,6 +622,7 @@ static SPH sph_setup()
   S.sigma = num("sigma", 0.072);
   S.hfac = num("hfac", 1.3);
   S.Hpf = num("Hpf", 4.0);
+  S.scal = num("scal", 30.96); // 110.5 = measured sigma_eff / s of this implementation (design 7.16)
   S.setup();
   return S;
 }
@@ -726,6 +727,84 @@ static void test_sph_rp()
   printf("sph_rp: n %d  R/dx %.2f  kR %.3f  break %s %.4e s\n", S.n, Req / S.dx, k * Req, tb > 0 ? "at" : "none, tend", tb > 0 ? tb : S.t);
 }
 
+static double quantile(std::vector<double> q, double f)
+{
+  if (q.empty()) return NAN;
+  size_t k = std::min(q.size() - 1, size_t(f * (q.size() - 1)));
+  std::nth_element(q.begin(), q.begin() + k, q.end());
+  return q[k];
+}
+static void dump_xyz(const SPH &S, const std::string &fn)
+{
+  FILE *fp = fopen(fn.c_str(), "w");
+  fprintf(fp, "x,y,z,vx,vy,vz\n");
+  for (int i = 0; i < S.n; i++)
+    fprintf(fp, "%.5e,%.5e,%.5e,%.4e,%.4e,%.4e\n", S.x[3 * i], S.x[3 * i + 1], S.x[3 * i + 2], S.v[3 * i], S.v[3 * i + 1], S.v[3 * i + 2]);
+  fclose(fp);
+}
+// Taylor-Culick: flat sheet of thickness h, periodic in y, two free edges in x
+static void test_sph_tc()
+{
+  SPH S = sph_setup();
+  const double h = num("h", 4 * S.dx), Lx = num("Lx", 3e-3);
+  double Ly = 0;
+  while (Ly < 3.05 * S.cutoff) Ly += S.dx;
+  S.per = {false, true, false};
+  S.lo = {0, 0, 0};
+  S.L = {0, Ly, 0};
+  cubic(S, {0, 0, 0}, {Lx, Ly - 0.25 * S.dx, h - 0.01 * S.dx}, [](double, double, double) { return true; });
+  const double heff = S.n * S.dx * S.dx * S.dx / (Lx * Ly), vtc = std::sqrt(2 * S.sigma / (S.rho0 * heff));
+  FILE *fp = open_out("sph_tc.csv");
+  fprintf(fp, "# n %d h %.4e h/dx %.2f Lx %.4e Ly %.4e vTC %.4f c0 %.1f scal %.2f\nt,xL,xR\n", S.n, heff, heff / S.dx, Lx, Ly, vtc, S.c0, S.scal);
+  auto out = [&]() {
+    std::vector<double> q(S.n);
+    for (int i = 0; i < S.n; i++) q[i] = S.x[3 * i];
+    fprintf(fp, "%.5e,%.6e,%.6e\n", S.t, quantile(q, 0.002), quantile(q, 0.998));
+  };
+  sph_advance(S, num("tend", 4e-4), num("dtout", 2e-6), out);
+  fclose(fp);
+  printf("sph_tc: n %d  h/dx %.2f  vTC %.3f m/s  done\n", S.n, heff / S.dx, vtc);
+}
+// drop impact on a small free-slip disc target (Vernay et al. 2015; Wang & Bourouiba 2018)
+static void test_sph_impact()
+{
+  SPH S = sph_setup();
+  const double d0 = num("d0", 3.7e-3), u0 = num("u0", 4.0), rt = 0.5 * d0 / num("eta", 0.6);
+  const double R0 = 0.5 * d0, zc = R0 + 1.5 * S.dx;
+  S.g = {0, 0, -num("grav", 9.81)};
+  cubic(S, {-R0 - S.dx, -R0 - S.dx, zc - R0 - S.dx}, {R0 + S.dx, R0 + S.dx, zc + R0 + S.dx},
+        [&](double x, double y, double z) { return x * x + y * y + (z - zc) * (z - zc) <= R0 * R0; });
+  for (int i = 0; i < S.n; i++) S.v[3 * i + 2] = -u0;
+  const double dv = std::cbrt(6 * S.n * S.dx * S.dx * S.dx / M_PI); // volume-equivalent diameter
+  S.constrain = [&](SPH &P) {
+    for (int i = 0; i < P.n; i++) {
+      double *x = &P.x[3 * i], *v = &P.v[3 * i];
+      if (x[2] < 0 && x[2] > -2 * P.dx && x[0] * x[0] + x[1] * x[1] < rt * rt) x[2] = -x[2], v[2] = std::fabs(v[2]);
+    }
+  };
+  const double tau = std::sqrt(S.rho0 * dv * dv * dv / (6 * S.sigma)), We = S.rho0 * u0 * u0 * dv / S.sigma;
+  FILE *fp = open_out("sph_impact.csv");
+  fprintf(fp, "# n %d d0 %.4e d0/dx %.2f u0 %.3f We %.1f tau %.4e rt %.4e c0 %.1f scal %.2f\nt,T,r50,r90,r99,rmax,zmin\n", S.n, dv, dv / S.dx, u0, We, tau, rt, S.c0, S.scal);
+  std::vector<double> snaps = {0.1, 0.2, 0.3, 0.4, 0.6};
+  size_t isnap = 0;
+  const std::string base = str("out", "sph_impact.csv");
+  auto out = [&]() {
+    std::vector<double> r(S.n);
+    double zmin = 1e30;
+    for (int i = 0; i < S.n; i++) r[i] = std::hypot(S.x[3 * i], S.x[3 * i + 1]), zmin = std::min(zmin, S.x[3 * i + 2]);
+    fprintf(fp, "%.5e,%.4f,%.5e,%.5e,%.5e,%.5e,%.4e\n", S.t, S.t / tau, quantile(r, 0.5), quantile(r, 0.9), quantile(r, 0.99),
+            quantile(r, 1.0), zmin);
+    if (isnap < snaps.size() && S.t / tau >= snaps[isnap]) {
+      char fn[32];
+      snprintf(fn, sizeof fn, "_T%.2f.csv", snaps[isnap++]);
+      dump_xyz(S, base.substr(0, base.size() - 4) + fn);
+    }
+  };
+  sph_advance(S, num("Tend", 0.8) * tau, num("dTout", 0.005) * tau, out);
+  fclose(fp);
+  printf("sph_impact: n %d  d0/dx %.1f  We %.0f  tau %.3e s  done\n", S.n, dv / S.dx, We, tau);
+}
+
 int main(int argc, char **argv)
 {
   if (argc < 2) {
@@ -747,6 +826,8 @@ int main(int argc, char **argv)
   else if (t == "cloud") test_cloud();
   else if (t == "sph_drop") test_sph_drop();
   else if (t == "sph_rp") test_sph_rp();
+  else if (t == "sph_tc") test_sph_tc();
+  else if (t == "sph_impact") test_sph_impact();
   else {
     fprintf(stderr, "unknown test %s\n", t.c_str());
     return 1;

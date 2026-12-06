@@ -12,9 +12,12 @@
 #include <vector>
 #include <array>
 #include <algorithm>
+#include <functional>
 
 struct SPH {
-  double dx, rho0, c0, mu, sigma, hfac = 1.3, Hpf = 4.0;
+  double dx, rho0, c0, mu, sigma, hfac = 1.3, Hpf = 4.0, scal = 30.96; // scal: sigma_eff / s of the pair force
+  std::array<double, 3> g{};                     // body acceleration
+  std::function<void(SPH &)> constrain;          // applied after each drift (walls)
   double h, m, s, H, cutoff;
   int n = 0;
   double t = 0;
@@ -27,7 +30,7 @@ struct SPH {
     h = hfac * dx;
     m = rho0 * dx * dx * dx;
     H = Hpf * dx;
-    s = sigma / 30.96;
+    s = sigma / scal;
     cutoff = std::max(2 * h, H);
   }
   void add(double a0, double a1, double a2)
@@ -134,6 +137,9 @@ struct SPH {
       if (r < H) fpf = s * H * fq(r / H) / m / r; // along d (repulsive for f > 0)
       for (int k = 0; k < 3; k++) a[3 * i + k] += pr * d[k] + vis * vij[k] + fpf * d[k];
     });
+    if (acc)
+      for (int i = 0; i < n; i++)
+        for (int k = 0; k < 3; k++) a[3 * i + k] += g[k];
   }
   double dtmax() const
   {
@@ -150,6 +156,7 @@ struct SPH {
     for (int i = 0; i < 3 * n; i++) v[i] += 0.5 * dt * a[i];
     for (int i = 0; i < 3 * n; i++) x[i] += dt * v[i];
     wrap();
+    if (constrain) constrain(*this);
     rates(true, false);
     for (int i = 0; i < n; i++) rho[i] += dt * drho[i];
     rates(false, true);

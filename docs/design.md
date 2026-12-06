@@ -1699,3 +1699,50 @@ projection does not apply to it. Suggested order: (A) standalone SPH of
 the burst-disc + tether initial condition, no air, against the Video S3
 metrics (r(t) saturating at 1.5 mm, lag, break-up at ~0.5 ms); (B) only
 if (A) reproduces them, couple it to nekRS.
+
+### 7.17 Validation protocol for the SPH sheet model (written before the runs, 2026-12-06)
+
+Three stages, each with its acceptance criteria fixed here, before any of
+the runs below was made. All runs use this implementation's calibration
+scal = σ_eff / s = 110.5 (7.16), water (ρ 1000 kg/m³, σ 0.072 N/m,
+μ 1e-3 Pa s), h = 1.3 dx, H = 4 dx. Code: `pfval sph_tc`, `sph_impact`,
+`sph_disc` (`tests/pf_validation`).
+
+**V1. Taylor–Culick retraction** (analytic, V = √(2σ/ρh), confirmed
+experimentally by McEntee & Mysels 1969 and Pandit & Davidson 1990).
+A flat sheet, periodic across, two free edges, h/dx = 2, 3, 4, 6, 8 at
+dx 10 µm. Pass: the edge speed after the start-up transient is within
+±10 % of V. Output: the smallest h/dx that passes, i.e. the thinnest
+film this SPH can carry as a film.
+
+**V2. Drop impact on a small target** (experiment: Vernay, Ramos &
+Ligoure 2015, J. Fluid Mech. 772, 1412.3930 on arXiv; water,
+d₀/d_target = 0.6, We 320–810: d_max/d₀ = √(We/19), maximum at
+t/τ = 0.40 ± 0.01, τ = √(ρd₀³/6σ); measured d_max/d₀ = 6.11 at
+We 810, d₀ 3.7 mm; Rozhkov et al. 2004 give K = 20; Wang & Bourouiba
+2018 find t_max = 0.4 τ at d₀/d_target = 0.69). Free-slip disc target,
+gravity on, d₀ 3.7 mm, We 410 (u₀ 2.8 m/s) and 810 (u₀ 4.0 m/s), d₀/dx
+= 20, 30, 40. Pass: d_max/d₀ within ±15 % of √(We/19) and t_max/τ within
+0.40 ± 0.05, with the trend in d₀/dx reported. This is the case that
+matters: the experimental sheet is 26–39 µm thick at its maximum, i.e.
+0.15–0.4 dx at these resolutions, the same under-resolution (film/dx
+0.1–0.7) as the Pilobolus sheet at dx 10 µm.
+
+**H. Pilobolus burst disc + tether** (hypothesis test against the
+Video S3 metrics of 7.13, which also set part of the initial
+condition, so it is a consistency test, not a validation). Sporangium:
+rigid free-slip sphere, r 0.3 mm, prescribed +x at 10.7 m/s. Sap: a disc
+of radius 0.3 mm directly behind it, volume V ∈ {10, 20, 40} nL, axial
+velocity 10.7 m/s, radial velocity U_r r/a₀ with U_r = 40 m/s. Tether:
+force σπd_t/2 (d_t 125 µm, 14 µN) toward the fixed vesicle, shared by the
+particles within max(d_t/2, 1.5 dx) of the axis, on for the whole run. No
+air, no gravity. dx 10 µm (7.5 µm if V2 shows a resolution trend).
+Hypothesis supported if, for at least one V in the range, all three hold:
+(1) rim radius saturates at 1.5 ± 0.3 mm, reached at 200 ± 100 µs, with
+less than 20 % retraction before 450 µs; (2) sheet-centre lag behind the
+sporangium 0.8 ± 0.4 mm at 440 µs; (3) the sheet breaks (connected
+fraction of the liquid collapses) at 490 ± 150 µs. Ablations at the best
+V: no surface tension (s = 0) and no tether, to say which physics
+produces each metric. A prior estimate already says (2) may fail: 14 µN
+on 20 µg gives Δv ≈ 0.3 m/s in 440 µs against the measured 2.4 m/s, so
+air drag on the expanded sheet would be needed.
