@@ -1594,3 +1594,108 @@ machine, ppiclF-only or small nekRS box): Laplace pressure of a parcel
 blob, Rayleigh–Plateau break-up time of a perturbed cylinder
 (0.343⁻¹ √(ρR³/σ) ≈ 79 µs at R 37.5 µm), monolayer retraction against
 Taylor–Culick √(2σ/ρh_eff).
+
+### 7.16 Validation of the parcel cohesion models and a WCSPH reference (`tests/pf_validation`)
+
+`tests/pf_validation/pfval.cpp` is a single-process particle-only driver
+(OpenMP, cell list, no fluid) that calls the production
+`elibm_ContactForce` from a case's `libppiclF.a` on every neighbour pair,
+so the DEM parcel model is tested exactly as it runs. `sph.hpp` adds a
+minimal weakly compressible SPH with the same Whebell pair force for
+comparison. Build with `tests/pf_validation/build.sh`; suites
+`run_all.sh` (DEM) and `run_sph.sh` (SPH); analysis `analyse.py`,
+`sph_analyse.py`. Water targets: σ 0.072 N/m, ρ 1000, µ 1 mPa s.
+
+**1. Stability of the explicit dashpot (affects the production cases).**
+Densely packed parcels (fcc, 12 contacts) with kn 200, e 0.05:
+
+| tangential damping | stable substep | unstable |
+|---|---|---|
+| 0 | ≤ 4e-8 s | 5e-8 s |
+| 1.0 | ≤ 2.5e-8 s | 3e-8 s |
+
+The bridge/no-bridge runs (5e-8, no tangential damping) sat at the edge
+and stayed stable only because the parcels never packed densely. The
+`_wet` and `_pf` cases (3.1e-8 with tangential damping 1) would blow up
+once parcels pile on the face: their `substeps` is raised to 32
+(1.56e-8).
+
+**2. The DEM parcel model is a cohesive solid, not a liquid**
+(`cohesion_model 2`, s = 0.04 σ, dt 2e-8):
+
+| test | water | DEM parcels |
+|---|---|---|
+| core pressure of blobs R 6–12 d | 2σ/R = 460–880 Pa | −120 … +11 Pa (≈ 0) |
+| prolate drop (ε 0.2) carved from the lattice | oscillates, T ≈ 400 µs | frozen for 1.5 ms (D/D₀ = 1.0001) |
+| perturbed cylinder R 4 d, 1.5 d, single file | breaks in a few 100 µs | no change in 1.5 ms |
+| monolayer sheet edge, contact spacing | Taylor–Culick 3.1 m/s | 0.02 d in 300 µs |
+| monolayer sheet, spacing 1.6 d | 4.9 m/s | ≈ 1.1 m/s |
+| 3-layer sheet edge | 1.8 m/s | 0.05 d in 300 µs |
+| head-on collision R 3 d | coalesce We < ~20, separate above | coalesce up to We 471, splinter at 1309 |
+| random cloud φ₀ 0.2 | compact sphere | porous aggregate φ 0.50, 7 contacts |
+
+Hard spheres with a pair attraction at zero temperature have a finite
+shear modulus: the packing holds any shape, capillary stresses never
+yield it, and no Laplace pressure reaches the interior. The lattice-sum
+surface energy of the potential is ~99 s (fcc; ≈ 4 σ at s = 0.04 σ), but
+it acts only where the packing is driven (impact, stretching). What the
+model can carry: momentum transfer, sticking/coalescence on impact,
+tension of a stretched thread. What it cannot: the sheet holding at a
+radius, retraction, ligament pinch-off, the 0.5 ms break-up of Video S3.
+
+**3. WCSPH with the same pair force behaves as a liquid** (continuity
+density, p = c₀²(ρ − ρ₀), Morris viscosity, Wendland C2 h = 1.3 dx, pair
+force H = 4 dx, cubic lattice). Two lessons from getting it to run:
+c₀ must be ~100 m/s (at 10 m/s the bulk cohesive stress compresses the
+drop by ~100 %), and the density must be advanced with the positions
+(drift step, half-step velocities), not in the velocity kicks — the
+latter makes the drop's breathing mode grow at ~c₀/R even with σ = 0.
+
+l = 2 oscillation of a R 150 µm drop (water: T 481 µs, damping 5ν/R² = 222/s):
+
+| dx | R/dx | T | σ_eff | damping |
+|---|---|---|---|---|
+| 25 µm | 6 | 299 µs | 2.61 σ | 2840/s |
+| 15 µm | 10 | 255 µs | 3.56 σ | 2490/s |
+| 10 µm | 15 | 254 µs | 3.58 σ | 2790/s |
+
+σ_eff is converged for R/dx ≥ 10: in this discretisation **σ = 110 s**
+(not Whebell's 30.96 s, whose particle arrangement differs; the fcc
+lattice-sum energy 99 s is within 10 %), so water needs s = σ/110. The
+damping is ~10× the physical value (numerical dissipation at these
+resolutions; water's Oh is ~0.01, so the capillary dynamics are still
+inertial).
+
+Rayleigh–Plateau, kR 0.7, ε 0.1 (expected break ≈ (ln 10 + 1.5)/ω at σ_eff):
+
+| R | dx | R/dx | break | expected at 3.57 σ |
+|---|---|---|---|---|
+| 100 µm | 25 µm | 4 | 740 µs | ≈ 700 µs |
+| 100 µm | 12.5 µm | 8 | 1025 µs | ≈ 700 µs |
+| 37 µm (jet) | 12.5 µm | 3 | 225 µs | ≈ 156 µs |
+| 38 µm (jet) | 7.5 µm | 5 | 260 µs | ≈ 156 µs |
+
+Every cylinder breaks, but the break time is not converged: 1.0–1.5×
+the σ_eff expectation, and at R 100 µm it grows with resolution (740 →
+1025 µs; the water-σ expectation is ≈ 1300 µs). The large numerical
+damping and the pair-force range H = 4 dx (as wide as the jet at the jet
+scale) slow the growth. It still happens on the 200–500 µs scale of the
+Video S3 ligaments. Figure: `docs/img/pf_sph_validation.png`.
+
+**4. Applicability to the Pilobolus sap.** The DEM parcels (current
+production) can stay as the momentum/impact carrier but cannot produce
+the sheet physics; no retuning of kn, e, s or the rupture gap changes
+that, because it is a solid. WCSPH can: drops, the jet and ligaments
+(≥ 25 µm) need dx 7.5–12.5 µm, i.e. 2–10 × 10⁴ particles for 40 nL; the
+1–7 µm film cannot be resolved (dx ~ 1 µm → 10⁷–10⁸ particles) and will
+perforate at a thickness of ~dx, which may or may not mimic the observed
+perforation at ~150 µs. Cost drivers: ~270 neighbours (H = 4 dx) and
+c₀ ≥ 10 U_max (150–400 m/s for 15–40 m/s flows) → substep ≈ 6e-9 s at dx
+7.5 µm, ~80 per nekRS step. Implementation in ppiclF is a single
+neighbour pass per stage (continuity density needs only v and the
+neighbours' stored ρ). The open physics question is the air coupling: an
+SPH liquid is not a dilute point-particle phase, so the EL drag
+projection does not apply to it. Suggested order: (A) standalone SPH of
+the burst-disc + tether initial condition, no air, against the Video S3
+metrics (r(t) saturating at 1.5 mm, lag, break-up at ~0.5 ms); (B) only
+if (A) reproduces them, couple it to nekRS.

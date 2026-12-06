@@ -75,11 +75,13 @@ nozzle_radius = 5.0e-5
 rho_sap = 1005.0
 # parcel contact: spring-dashpot, e ~ 0 (wet drops on a wet body), no sticking switch.
 # kn 200: a 25 um parcel (8.2 ng) hitting the face at 15 m/s sinks 3 um (0.12 d),
-# contact period 0.64 us -> 16 substeps of 0.05 us
+# contact period 0.64 us. The explicit dashpot (e 0.05) with tangential damping 1
+# is unstable above a 2.5e-8 substep once parcels pack densely (design doc 7.16,
+# tests/pf_validation): 32 substeps of 1.56e-8 at dt 5e-7
 attach = 0
 kn = 200.0
 restitution = 0.05
-substeps = 16
+substeps = 32
 # pairwise-force SPH bond (design doc 7.15, cohesion_model 2): F = s H f(r/H),
 # Whebell et al. 2024 quartic, attractive beyond contact out to H = 3.64 d
 # (91 um). s = 0.04 sigma = 2.9e-3 N/m: a hex monolayer at contact then has the
