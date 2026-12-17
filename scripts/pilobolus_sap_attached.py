@@ -1,15 +1,24 @@
 """Sap volume trailing the sporangium in Video S3 (sporangium_tracking.mp4 frames, see pilobolus_video_sheet.py).
   python3 scripts/pilobolus_sap_attached.py <frames dir parent> docs/img/pilobolus_sap_attached_videoS3.png
-Dark height per column (blur-corrected so the sporangium reads 411 um), counted as an axisymmetric filled cylinder."""
+Dark height per column (blur-corrected so the sporangium reads 411 um), counted as an axisymmetric filled cylinder.
+The red trail/marker drawn by make_video.py is removed first (alpha a=(R-G)/255, under=G/(1-a); opaque pixels filled from neighbours)."""
 import numpy as np, glob, sys
 from PIL import Image
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 L=sys.argv[1]; T="/Users/byeong-cheonkim/Library/CloudStorage/OneDrive-UniversityofFlorida/Spore/results/trajectory.csv"
 tr=np.genfromtxt(T,delimiter=",",names=True); fs=sorted(glob.glob(L+"/frames/f_*.png"))
+def gray(p):
+    im=np.asarray(Image.open(p).convert("RGB")).astype(float); R,G,B=im[...,0],im[...,1],im[...,2]
+    a=np.clip((R-0.5*(G+B))/255,0,1); u=np.where(a>0.02,0.5*(G+B)/np.maximum(1-a,1e-3),(R+G+B)/3)
+    u[a>0.8]=np.nan
+    for _ in range(6):
+        with np.errstate(all="ignore"): nb=np.nanmean(np.stack([np.roll(u,s,ax) for ax in (0,1) for s in (-1,1)]),axis=0)
+        u=np.where(np.isnan(u),nb,u)
+    return np.clip(np.nan_to_num(u,nan=128.0),0,255)
 X0,X1,Y0,Y1=248,881,96,254; sx=(X1-X0)/16.5; sy=(Y1-Y0)/4.0
-bg=np.mean([np.asarray(Image.open(fs[i]).convert("L"),float) for i in range(2,12)],axis=0)
+bg=np.mean([gray(fs[i]) for i in range(2,12)],axis=0)
 def frame(fr):
-    im=np.asarray(Image.open(fs[fr-108]).convert("L"),float)
+    im=gray(fs[fr-108])
     j=np.argmin(abs(tr["frame"]-fr)); return im, X0+(tr["x_mm"][j]+4)*sx, Y0+(3-tr["y_mm"][j])*sy
 ts,V1,V3=[],[],[]
 for fr in range(138,186):
@@ -35,7 +44,7 @@ ax.set(xlabel="t (µs)",ylabel="volume (nL), axisymmetric, blur-corrected",title
 ax=fig.add_subplot(gs[1,3:]); ax.axis("off")
 ax.text(0,1,"Video S3, 50 000 fps, 65 µm/px (sporangium = 6 px)\n\n"
 "• the sheet/ligaments collapse onto the axis behind the\n  sporangium by 0.9–1.2 ms and travel with it\n"
-"• volume within 3 mm behind falls 250 → 30 nL from\n  1.0 to 1.2 ms (sap left behind or thinned below 1 px)\n"
+"• volume within 3 mm behind falls 230 → 30 nL from\n  1.0 to 1.2 ms (sap left behind or thinned below 1 px)\n"
 "• at 1.2 ms: ~20–30 nL still within 3 mm, ~5 nL in the neck\n"
 "• counted as a filled cylinder → upper bound\n  (film 1–7 µm while it is a sheet)\n"
 "• video ends at 1.24 ms (<1 % of the flight)",va="top",fontsize=9.5,family="monospace")
