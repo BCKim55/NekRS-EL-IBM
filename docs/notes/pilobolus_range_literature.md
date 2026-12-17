@@ -50,3 +50,17 @@ travels with the sporangium explain it, and how much sap stays attached?
 - Sporangium mass independent of a drag model (Buller 1934 VI).
 - Launch speed and range from the same experiment (none of the sources pairs
   them).
+
+## Video S3 measurement (2026-12-17, `scripts/pilobolus_sap_attached.py`)
+
+![](../img/pilobolus_sap_attached_videoS3.png)
+
+Axisymmetric, blur-corrected volume behind the sporangium (upper bound: a
+sheet seen edge-on is counted as filled). Neck (0.25–0.6 mm behind): 80 nL at
+0.3 ms → 30 nL at 0.5 ms → 15 nL at 1.0 ms → 6 nL at 1.2 ms, steadily
+draining. Within 3 mm behind: 80–130 nL while the sheet is open, peak ~250 nL
+when it collapses onto the axis at 1.0 ms, then 30 nL at 1.2 ms. So at the end
+of the video only 5–30 nL (≤ 1x the sporangium's 12–36 nL) is still behind it
+and the attached part keeps shrinking; the video ends at 1.24 ms (< 1 % of the
+flight), so the long-flight load is not measurable here. At 65 um/px the
+sporangium is 6 px; volumes below ~5 nL are not resolved.
