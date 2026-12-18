@@ -74,3 +74,50 @@ stands normal to the flight (a disc seen edge-on at 0.5 mm behind); by 0.5 ms
 its rim is swept back and breaks into ligaments and beads; at 1.0 ms these
 converge onto the axis and travel with the sporangium; at 1.2 ms a beaded tail
 lies along the axis. A sub-pixel thread stays on the axis throughout.
+
+## Primary sources (OneDrive `Spore/Paper`, read 2026-12-17)
+
+`(Book) Researches on Fungi Vol4.pdf` is in fact Buller 1934, Vol. VI.
+
+- Buller VI, pp. 63–68: vertical max 6 ft 0.5 in (1.84 m), many at 4 ft and
+  fewer at 5 ft, for *P. kleinii* and *P. longipes*. Horizontal max 8 ft 0.5 in
+  (2.45 m, *P. kleinii*) and 8 ft 7.5 in (2.63 m, *P. longipes*) at a 45–50°
+  tilt. All 20 record-height shots were the largest sporangia (one was
+  0.54 mm), "carried ... by a very large drop of expelled cell-sap", judged
+  from the size of the dried sap halo on the glass.
+- Buller VI, pp. 57–61, 77, 151–157: the projectile is the sporangium plus a
+  large sap drop held on the wettable gelatinous underside (columella side).
+  It may rotate in flight. On landing the drop spreads and leaves a halo
+  (Figs. 33–35, 72–74).
+- Pringsheim & Czurda 1927, quoted in Buller VI p. 35–36: mean speed
+  14 m/s, max horizontal range ~2 m. Projectile mass 0.011 mg by ballistic
+  pendulum, dry weight 0.0057 mg, so about half the projectile mass is sap.
+- Page 1964 (*Science*): the photographic muzzle velocity is 16 m/s. "Some of
+  these droplets accompany the sporangium", and "the sporangium and the drop
+  which accompanies it may go end over end". In Figs. 3b and 5b (200 µs), the
+  attached drop looks about 0.15–0.2 of the sporangium volume. This is a rough
+  estimate from a printed photograph.
+- Page & Kennedy 1964 (*Mycologia*): n = 100, 4.7–27.5 m/s (mean 10.8). The
+  sporangium diameter is 79–248 µm (mean 135 µm), and the size–speed
+  correlation is about 0.2. They name the attached sap drops as part of the
+  projectile mass.
+
+Same ODE (`scripts/pilobolus_range_buller.py`, horizontal at 45° / vertical
+height):
+
+| projectile | 10 m/s | 14 m/s | 20 m/s |
+|---|---|---|---|
+| d 282 µm, 16.13 µg | 0.64 / 0.61 m | 0.78 / 0.79 | 0.94 / 1.01 |
+| d 540 µm sphere, 91 µg | 1.24 / 1.04 | 1.53 / 1.38 | 1.86 / 1.79 |
+| d 540 µm + 90 nL drop as one sphere (d 0.68 mm) | 1.59 / 1.27 | 1.98 / 1.71 | 2.43 / 2.25 |
+| d 540 µm + 90 nL drop hidden in the wake | 2.15 / 1.62 | 2.77 / 2.26 | 3.47 / 3.05 |
+
+The record ranges in Buller (2.45 m horizontal, 1.84 m vertical) come from
+the largest sporangia carrying a large sap drop. With real drag, a 0.54 mm
+sporangium plus a drop of about its own volume, launched at 14–20 m/s
+(Pringsheim & Czurda 14, Page 16), gives 2.0–2.4 m horizontal and 1.7–2.3 m
+vertical. That is no anomaly. The Fischer/Yafetto gap comes from pairing
+record ranges with a typical (282 µm) sporangium and the mean launch speed.
+The sap drop is a real part of the projectile: it roughly doubles the mass
+(P&C wet 11 µg vs dry 5.7 µg). The drop volume is not measured. The halo size
+in Buller's Figs. 33–35 could be used to estimate it.
