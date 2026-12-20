@@ -91,7 +91,8 @@ lies along the axis. A sub-pixel thread stays on the axis throughout.
   (Figs. 33–35, 72–74).
 - Pringsheim & Czurda 1927, quoted in Buller VI p. 35–36: mean speed
   14 m/s, max horizontal range ~2 m. Projectile mass 0.011 mg by ballistic
-  pendulum, dry weight 0.0057 mg, so about half the projectile mass is sap.
+  pendulum, dry weight 0.0057 mg. The difference is all water, including the
+  water inside the sporangium, so it does not give the sap share.
 - Page 1964 (*Science*): the photographic muzzle velocity is 16 m/s. "Some of
   these droplets accompany the sporangium", and "the sporangium and the drop
   which accompanies it may go end over end". In Figs. 3b and 5b (200 µs), the
@@ -116,8 +117,20 @@ The record ranges in Buller (2.45 m horizontal, 1.84 m vertical) come from
 the largest sporangia carrying a large sap drop. With real drag, a 0.54 mm
 sporangium plus a drop of about its own volume, launched at 14–20 m/s
 (Pringsheim & Czurda 14, Page 16), gives 2.0–2.4 m horizontal and 1.7–2.3 m
-vertical. That is no anomaly. The Fischer/Yafetto gap comes from pairing
-record ranges with a typical (282 µm) sporangium and the mean launch speed.
-The sap drop is a real part of the projectile: it roughly doubles the mass
-(P&C wet 11 µg vs dry 5.7 µg). The drop volume is not measured. The halo size
-in Buller's Figs. 33–35 could be used to estimate it.
+vertical. This is a consistency check, not an explanation: the 90 nL drop and
+the full-sphere sporangium are assumptions.
+
+Correction (2026-12-20): treating the sporangium as a hemisphere (45 µg)
+changes the result a lot. Horizontal at 45° / vertical, sporangium + drop
+(drag of the larger of 540 µm and the equal-volume sphere):
+
+| shape + drop | 14 m/s | 16 m/s | 20 m/s |
+|---|---|---|---|
+| sphere, no drop | 1.53 / 1.38 m | 1.65 / 1.53 | 1.86 / 1.79 |
+| sphere + 90 nL | 1.98 / 1.71 | 2.15 / 1.90 | 2.43 / 2.25 |
+| hemisphere, no drop | 0.81 / 0.80 | 0.87 / 0.88 | 0.97 / 1.01 |
+| hemisphere + 30 nL | 1.29 / 1.20 | 1.39 / 1.32 | 1.57 / 1.54 |
+| hemisphere + 90 nL | 1.75 / 1.54 | 1.89 / 1.71 | 2.14 / 2.02 |
+
+So the sporangium mass/shape and the drop volume decide whether the sap is
+needed; neither is measured. Re is 500–720 at launch for d 540 µm.
