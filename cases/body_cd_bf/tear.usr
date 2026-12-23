@@ -1,0 +1,39 @@
+c-----------------------------------------------------------------------
+c     Teardrop: sphere.re2 mapped radially about the origin. Front (x <= 0)
+c     stays the d = 1 sphere; the rear becomes a prolate half-ellipsoid with
+c     semi-axes TAIL (along x) and 0.5, so the frontal diameter is still 1.
+c     r' = r + (R(theta) - 0.5) (1 - s)^2, s = (r - 0.5)/(rout - 0.5), r < rout;
+c     dr'/dr >= 1 - 2 (TAIL - 0.5)/(rout - 0.5) > 0 for TAIL < 1.75.
+      subroutine usrdat
+      return
+      end
+c-----------------------------------------------------------------------
+      subroutine usrdat2
+      include 'SIZE'
+      include 'TOTAL'
+      real tl, rout, xx, yy, zz, rr, cc, rb, ss, rn
+      parameter (tl = TAILVAL, rout = 3.0)
+      integer i, ntot
+      ntot = lx1*ly1*lz1*nelv
+      do i = 1, ntot
+         xx = xm1(i,1,1,1)
+         yy = ym1(i,1,1,1)
+         zz = zm1(i,1,1,1)
+         rr = sqrt(xx*xx + yy*yy + zz*zz)
+         if (xx .gt. 0.0 .and. rr .lt. rout) then
+            cc = xx/rr
+            rb = 1.0/sqrt(cc*cc/(tl*tl) + (1.0 - cc*cc)/0.25)
+            ss = max((rr - 0.5)/(rout - 0.5), 0.0)
+            rn = rr + (rb - 0.5)*(1.0 - ss)**2
+            xm1(i,1,1,1) = xx*rn/rr
+            ym1(i,1,1,1) = yy*rn/rr
+            zm1(i,1,1,1) = zz*rn/rr
+         endif
+      enddo
+      return
+      end
+c-----------------------------------------------------------------------
+      subroutine usrdat3
+      return
+      end
+c-----------------------------------------------------------------------

@@ -45,3 +45,15 @@ Reference C_D for the sphere (no standard correlation exists for the hemisphere)
 Flow past a sphere becomes unsteady above about Re 270, so for Re 400 and 700 average
 C_D over the second half of the run. To check convergence, rerun on the same mesh with
 `polynomialOrder` 5 and 9, and on a wider box (`--side`, `--xout`).
+
+## Teardrop (streamlined tail, same frontal diameter)
+
+`./setup.sh tear<L> [Re ...]` reuses `sphere.re2` and maps it in `usrdat2` (`tear.usr`): the front half
+stays the d = 1 sphere, the rear becomes a prolate half-ellipsoid reaching x = L (L = 0.5 is the sphere),
+so the frontal area and the C_D reference area are unchanged. Every GLL point moves radially,
+r' = r + (R(theta) - 0.5)(1 - s)^2 with s = (r - 0.5)/2.5 up to r = 3; the map is C1 and its Jacobian
+stays positive for L < 1.75 (min det 0.91 at L = 1.0, 0.79 at L = 1.5). Slices: `docs/img/teardrop_mesh.png`.
+Tear runs stop at t = 40 (wall cells at the tail are thinner, so dt is smaller).
+
+    ./setup.sh tear1.0 20 50 100 200
+    ./setup.sh tear1.5 20 50 100 200
