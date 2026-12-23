@@ -1,0 +1,50 @@
+userSections = tlsr, clsr, lvlset
+
+[GENERAL]
+polynomialOrder = 5
+stopAt = numSteps
+numSteps = 10000
+dt = 2e-4
+timeStepper = tombo2
+checkpointControl = steps
+checkPointInterval = 1000
+scalars = tls, cls
+
+[PROBLEMTYPE]
+equation = navierStokes+variableViscosity
+
+[FLUID VELOCITY]
+boundaryTypeMap = zeroDirichlet
+regularization = svv+scalingCoeff=1.0+filterPower=4.0
+residualTol = 1e-10
+
+[FLUID PRESSURE]
+residualTol = 1e-10
+
+[SCALAR TLS]
+boundaryTypeMap = zeroNeumann
+transportCoeff = 1.0
+diffusionCoeff = 1e-14
+residualTol = 1e-12
+regularization = svv+scalingCoeff=0.1+filterPower=2.0
+
+[SCALAR CLS]
+boundaryTypeMap = zeroNeumann
+transportCoeff = 1.0
+diffusionCoeff = 1e-14
+residualTol = 1e-12
+regularization = svv+scalingCoeff=0.1+filterPower=2.0
+
+[TLSR]
+solveFrequency = 0.02
+regularization = svv+scalingCoeff=2.0+filterPower=6.0
+residualTol = 1e-12
+
+[CLSR]
+solveFrequency = 0.002
+regularization = svv+scalingCoeff=2.0+filterPower=6.0
+residualTol = 1e-12
+
+[LVLSET]
+interfaceWidthFactor = 1.5
+farFieldFix = false

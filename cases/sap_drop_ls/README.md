@@ -24,7 +24,7 @@ attached to the downstream side, so its shape and position come from the flow.
 
 | Gate | Case | Pass |
 |---|---|---|
-| 1 | `gate1_static_drop/base`, `/ffix`: free static drop, without and with `farFieldFix` | dp within 5 % of 2/(We R); volume within 1e-3; max \|u\| < 0.4 capillary units by t = 2 and falling. 0.4 is 1 % of U for the Re 100 flow case. The 2026-12-16 laptop run (base) had 5-11 and failed |
+| 1 | `gate1_static_drop/base`, `/ffix`: free static drop, without and with `farFieldFix` | dp within 5 % of 2/(We R); volume within 1e-3; max \|u\| < 0.4 capillary units by t = 2 and falling. 0.4 is 1 % of U for the Re 100 flow case. The 2026-12-16 laptop run (base) had 5-11 and failed. Tuolumne GPU 2026-12-23: base 5-13 (fail), ffix blew up at t 1.47. farFieldFix defaults to true, so base and ffix differ only by run-to-run noise. Next try, reinitialisation on (TLSR every 0.02, CLSR every 0.002): `reinit` (width 1.0), `reinit_w15` (1.5), `reinit_w15_noffix` (1.5, farFieldFix off). If none cuts umax 10x, move to Basilisk |
 | 2 | `setup.py ... --static`: drop on the sporangium, no flow | \|C_x\| < 0.01; drop stays attached (x_drop steady); max \|u\| < 0.01 U |
 | 3 | `setup.py ...`: Re 100, d 282 um, ratio 0.5 | steady C_x after the ramp; compare with the bare-sphere C_D from `body_cd_bf` |
 
@@ -35,7 +35,7 @@ Make run directories (names like `sphere_d282_re100_v0.5[_static]`):
 
 Run on Tuolumne with `NEKRS_HOME` set to the nekRS-LS install, inside a pdebug allocation:
 
-    ../../scripts/run_tuo_gpus.sh gate1_static_drop/base gate1_static_drop/ffix
+    ../../scripts/run_tuo_gpus.sh gate1_static_drop/reinit gate1_static_drop/reinit_w15 gate1_static_drop/reinit_w15_noffix
 
 ## Cost
 
