@@ -54,17 +54,17 @@ residualTol = 1e-10
 regularization = svv+scalingCoeff=0.1+filterPower=2.0
 
 [TLSR]
-solveFrequency = 1e9
+solveFrequency = {f_tlsr:.3e}
 regularization = svv+scalingCoeff=2.0+filterPower=6.0
 residualTol = 1e-10
 
 [CLSR]
-solveFrequency = 1e9
+solveFrequency = {f_clsr:.3e}
 regularization = svv+scalingCoeff=2.0+filterPower=6.0
 residualTol = 1e-10
 
 [LVLSET]
-interfaceWidthFactor = 1.0
+interfaceWidthFactor = 1.5
 farFieldFix = {ffix}
 
 [CASEDATA]
@@ -117,7 +117,7 @@ if __name__ == '__main__':
     os.makedirs(name, exist_ok=True)
     with open(os.path.join(name, 'body.par'), 'w') as f:
         f.write(PAR.format(N=a.N, t_end=round(t_end, 2), dt_max=0.5 * dt_cap, dt_init=0.05 * dt_cap,
-                           t_chk=round(t_end / 8, 2), ffix='false' if a.no_farfield_fix else 'true',
+                           t_chk=round(t_end / 8, 2), f_tlsr=100 * 0.5 * dt_cap, f_clsr=10 * 0.5 * dt_cap, ffix='false' if a.no_farfield_fix else 'true',
                            d_um=a.d_um, Re_a=a.Re, U=U, We_a=RHO_A * U * U * d / SIGMA, ratio=a.ratio,
                            t_cap=t_cap, Re_l=Re_l, We_l=We_l, rr=RHO_L / RHO_A, mr=MU_L / MU_A, r_d=r_d,
                            xc=xc, uin=0.0 if a.static else 1.0, t_ramp=a.t_ramp))
