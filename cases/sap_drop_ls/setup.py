@@ -64,7 +64,8 @@ regularization = svv+scalingCoeff=2.0+filterPower=6.0
 residualTol = 1e-10
 
 [LVLSET]
-interfaceWidthFactor = 1.5
+# fixed eps = gate 1 w15 (1.5 x 0.2/N); the default uses the GLOBAL max element size, ~1.1 here
+interfaceWidthValue = 0.06
 farFieldFix = {ffix}
 
 [CASEDATA]

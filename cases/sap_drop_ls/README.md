@@ -8,8 +8,12 @@ attached to the downstream side, so its shape and position come from the flow.
 
 - Units: d, U and the liquid density. `setup.py` converts the physical inputs (d, air Re,
   drop volume) into Re_l = 15 Re_air, We_l, rho_l/rho_a = 833, mu_l/mu_a = 55.6.
-- Meshes: `sphere_ls.re2` (18 088 elements) and `hemi_ls.re2` (19 488 elements), made with
-  `scripts/sphere_ogrid_mesh.py --n 10`, which is finer around the body than `body_cd_bf`.
+- Meshes: `sphere_ls.re2` (29 952 elements, `scripts/sphere_ogrid_mesh.py --n 12 --dr1 0.04
+  --growth 1.15 --n_shell 11 --H 2.0 --n_trans 3`: shells out to r 1.47, so the drop zone has
+  elements <= 0.24) and `hemi_ls.re2` (19 488 elements, `--n 10`; drop zone <= 0.26).
+- Interface width: fixed `interfaceWidthValue = 0.06` (gate 1 w15). nekRS-LS otherwise scales
+  it by the global max element size, which on these O-grids gives eps ~ 1.1 > r_drop: the
+  2026-12-23 gate 2 run started with a drop volume of 40 instead of 0.26.
 - Drop start: a sphere of `ratio` x the sporangium volume, contact radius 0.55 r_drop, on
   the downstream side.
 - Inflow: ramps up as tanh(t / 3).
