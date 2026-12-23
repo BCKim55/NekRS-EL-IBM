@@ -1,5 +1,5 @@
-// Body-fitted sphere (d = 1) in a uniform stream U = 1 along +x.
-// Writes the force coefficients on boundary ID 5 (the sphere) to forces.dat:
+// Body-fitted sphere or hemisphere (d = 1) in a uniform stream U = 1 along +x.
+// Writes the force coefficients on boundary ID 5 (the body) to forces.dat:
 // C = F / (0.5 rho U^2 pi d^2 / 4), split into pressure and viscous parts.
 
 static int reportInterval = 20;

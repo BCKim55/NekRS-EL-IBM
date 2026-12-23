@@ -13,15 +13,15 @@ checkpointInterval = 25
 regularization = hpfrt + nModes = 1 + scalingCoeff = 10
 
 [MESH]
-# scripts/sphere_ogrid_mesh.py defaults: 10152 elements, sphere d = 1 at the origin,
-# box x [-10, 25], y, z [-10, 10]
-file = "sphere.re2"
+# scripts/sphere_ogrid_mesh.py --shape sphere|hemi (defaults): body d = 1 at the origin,
+# box x [-10, 25], y, z [-10, 10]; setup.sh links the chosen mesh as body.re2
+file = "body.re2"
 
 [FLUID PRESSURE]
 residualTol = 1e-6
 
 [FLUID VELOCITY]
-# boundary IDs from the .re2: 1 inlet, 2 outlet, 3 sides y, 4 sides z, 5 sphere
+# boundary IDs from the .re2: 1 inlet, 2 outlet, 3 sides y, 4 sides z, 5 body
 boundaryTypeMap = udfDirichlet, zeroNeumann, zeroDirichletY/zeroNeumann, zeroDirichletZ/zeroNeumann, zeroDirichlet
 residualTol = 1e-8
 rho = 1.0
