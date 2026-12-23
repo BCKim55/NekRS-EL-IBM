@@ -92,7 +92,11 @@ static void report(double time, int tstep)
   std::vector<int> bid = {5};
   auto o_bid = platform->device.malloc<int>(bid.size(), bid.data());
   auto o_Sij = nrs->strainRate();
+  // nekRS-LS pads o_P past Nlocal, which aeroForces' size check rejects: pass an Nlocal view
+  auto o_Pfull = nrs->fluid->o_P;
+  nrs->fluid->o_P = o_Pfull.slice(0, N);
   auto af = nrs->aeroForces(o_bid, o_Sij);
+  nrs->fluid->o_P = o_Pfull;
   const auto fw = af->total();
   delete af;
   o_Sij.free();
