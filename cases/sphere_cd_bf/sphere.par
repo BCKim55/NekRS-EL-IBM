@@ -1,0 +1,32 @@
+userSections = CASEDATA
+
+[GENERAL]
+# d = 1, U = 1, rho = 1: time in d/U. Re is set by [FLUID VELOCITY] viscosity = 1/Re.
+polynomialOrder = 7
+stopAt = endTime
+endTime = 100
+dt = targetCFL=2.0 + max=2e-2 + initial=1e-3
+advectionSubCyclingSteps = 2
+timeStepper = tombo2
+checkpointControl = simulationTime
+checkpointInterval = 25
+regularization = hpfrt + nModes = 1 + scalingCoeff = 10
+
+[MESH]
+# scripts/sphere_ogrid_mesh.py defaults: 10152 elements, sphere d = 1 at the origin,
+# box x [-10, 25], y, z [-10, 10]
+file = "sphere.re2"
+
+[FLUID PRESSURE]
+residualTol = 1e-6
+
+[FLUID VELOCITY]
+# boundary IDs from the .re2: 1 inlet, 2 outlet, 3 sides y, 4 sides z, 5 sphere
+boundaryTypeMap = udfDirichlet, zeroNeumann, zeroDirichletY/zeroNeumann, zeroDirichletZ/zeroNeumann, zeroDirichlet
+residualTol = 1e-8
+rho = 1.0
+viscosity = 1/100
+
+[CASEDATA]
+# C_D, C_Ly, C_Lz written to forces.dat every report_interval steps
+report_interval = 20

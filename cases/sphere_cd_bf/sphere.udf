@@ -1,0 +1,60 @@
+// Body-fitted sphere (d = 1) in a uniform stream U = 1 along +x.
+// Writes the force coefficients on boundary ID 5 (the sphere) to forces.dat:
+// C = F / (0.5 rho U^2 pi d^2 / 4), split into pressure and viscous parts.
+
+static int reportInterval = 20;
+
+#ifdef __okl__
+
+void udfDirichlet(bcData *bc)
+{
+  if (isField("fluid velocity")) {
+    bc->uxFluid = 1.0;
+    bc->uyFluid = 0.0;
+    bc->uzFluid = 0.0;
+  }
+}
+
+#endif
+
+void UDF_Setup0(MPI_Comm comm, setupAide &options)
+{
+  platform->par->extract("casedata", "report_interval", reportInterval);
+}
+
+void UDF_Setup()
+{
+  auto mesh = nrs->meshV;
+  if (platform->options.getArgs("RESTART FILE NAME").empty()) {
+    std::vector<dfloat> U(3 * nrs->fluid->fieldOffset, 0.0);
+    std::fill(U.begin(), U.begin() + mesh->Nlocal, 1.0); // uniform stream, no-slip set by the BC
+    nrs->fluid->o_U.copyFrom(U.data(), U.size());
+  }
+}
+
+void UDF_ExecuteStep(double time, int tstep)
+{
+  if (tstep == 0 || (tstep % reportInterval && !nrs->lastStep)) {
+    return;
+  }
+  std::vector<int> bid = {5};
+  auto o_bid = platform->device.malloc<int>(bid.size(), bid.data());
+  auto o_Sij = nrs->strainRate();
+  auto f = nrs->aeroForces(o_bid, o_Sij);
+  const double q = 0.5 * 1.0 * 1.0 * M_PI / 4.0; // 0.5 rho U^2 A, d = 1
+  const auto fp = f->pressure();
+  const auto fv = f->viscous();
+  if (platform->comm.mpiRank() == 0) {
+    static FILE *fp_out = nullptr;
+    if (!fp_out) {
+      fp_out = fopen("forces.dat", tstep <= reportInterval ? "w" : "a");
+      fprintf(fp_out, "# t step Cd Cd_p Cd_v Cly Clz\n");
+    }
+    fprintf(fp_out, "%.6f %d %.6e %.6e %.6e %.6e %.6e\n", time, tstep, (fp[0] + fv[0]) / q, fp[0] / q,
+            fv[0] / q, (fp[1] + fv[1]) / q, (fp[2] + fv[2]) / q);
+    fflush(fp_out);
+  }
+  delete f;
+  o_Sij.free();
+  o_bid.free();
+}
