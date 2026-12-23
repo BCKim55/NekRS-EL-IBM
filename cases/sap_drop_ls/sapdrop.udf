@@ -1,0 +1,135 @@
+// Sporangium (rigid, body-fitted sphere or hemisphere, d = 1) carrying a sap drop
+// (nekRS-LS conservative level set, cls = 1 in the liquid) in a ramped air stream along +x.
+// Units: d, U and the LIQUID density (rho_l = 1); Re = rho_l U d / mu_l, We = rho_l U^2 d / sigma,
+// rho_l / rho_a = rho_ratio, mu_l / mu_a = mu_ratio (the gate-1 static-drop scaling).
+//
+// Force on the projectile (sporangium + drop) from the air, written to sapdrop.dat:
+//   F = F_wall - integral of the surface-tension force density.
+// F_wall (pressure + viscous traction on boundary 5) includes the drop's Laplace pressure on the
+// wetted area; subtracting the surface-tension volume integral removes the contact-line pull,
+// so F = 0 for a drop at rest (gate 2 checks this). Coefficients use 0.5 rho_a U^2 pi d^2 / 4.
+#include "lvlSet.hpp"
+
+#ifdef __okl__
+#include "sapdrop.oudf"
+#endif
+
+static dfloat Re, We, rhoRatio, muRatio, dropR, dropXc, uin, tramp, sfar;
+static int reportInterval = 50;
+static double Fst[3] = {0, 0, 0};
+
+static void readCasedata()
+{
+  auto &p = *platform->par;
+  p.extract("casedata", "re", Re);
+  p.extract("casedata", "we", We);
+  p.extract("casedata", "rho_ratio", rhoRatio);
+  p.extract("casedata", "mu_ratio", muRatio);
+  p.extract("casedata", "drop_r", dropR);
+  p.extract("casedata", "drop_xc", dropXc);
+  p.extract("casedata", "u_in", uin);
+  p.extract("casedata", "t_ramp", tramp);
+  p.extract("casedata", "s_far", sfar);
+  p.extract("casedata", "report_interval", reportInterval);
+}
+
+void uservp(double time) { lvlSet::updateProperties(rhoRatio, muRatio, Re); }
+
+void preFluid(double time, int tstep)
+{
+  auto mesh = nrs->meshV;
+  const auto off = nrs->fluid->fieldOffset;
+  auto o_acc = platform->deviceMemoryPool.reserve<dfloat>(nrs->fluid->fieldOffsetSum);
+  platform->linAlg->fill(nrs->fluid->fieldOffsetSum, 0.0, o_acc);
+  lvlSet::applySurfaceTensionAcc(We, o_acc);
+  platform->linAlg->axmyVector(mesh->Nlocal, off, 0, 1.0, mesh->o_Jw, o_acc);
+  for (int c = 0; c < 3; ++c) {
+    Fst[c] = platform->linAlg->sum(mesh->Nlocal, o_acc, platform->comm.mpiComm(), c * off);
+  }
+  platform->linAlg->axpbyMany(mesh->Nlocal, mesh->dim, off, 1.0, o_acc, 1.0, nrs->fluid->o_JwF);
+}
+
+void UDF_LoadKernels(deviceKernelProperties &kernelInfo)
+{
+  readCasedata();
+  kernelInfo.define("p_uin") = uin;
+  kernelInfo.define("p_tramp") = tramp;
+  kernelInfo.define("p_sfar") = sfar;
+}
+
+void UDF_Setup0(MPI_Comm comm, setupAide &options)
+{
+  readCasedata();
+  options.setArgs("FLUID PRESSURE RHO SPLITTING", "TRUE");
+  options.setArgs("FLUID PRESSURE RHO SPLITTING FILTER", "TRUE");
+  options.setArgs("FLUID PRESSURE ELLIPTIC COEFF FIELD", "TRUE");
+}
+
+void UDF_Setup()
+{
+  nrs->userProperties = &uservp;
+  nrs->preFluid = &preFluid;
+  auto mesh = nrs->meshV;
+  lvlSet::setup();
+  if (platform->options.getArgs("RESTART FILE NAME").empty()) {
+    auto o_tls = nrs->scalar->o_solution("tls");
+    dropIC(mesh->Nlocal, dropR, dropXc, mesh->o_x, mesh->o_y, mesh->o_z, o_tls);
+    lvlSet::initHeaviside(o_tls, nrs->scalar->o_solution("cls"));
+  }
+  if (platform->comm.mpiRank() == 0) {
+    printf("SAPDROP Re %g We %g rho_ratio %g mu_ratio %g drop R %g xc %g u_in %g t_ramp %g\n", Re, We,
+           rhoRatio, muRatio, dropR, dropXc, uin, tramp);
+  }
+}
+
+static void report(double time, int tstep)
+{
+  auto mesh = nrs->meshV;
+  const dlong N = mesh->Nlocal;
+  const auto off = nrs->fluid->fieldOffset;
+  const auto comm = platform->comm.mpiComm();
+
+  std::vector<int> bid = {5};
+  auto o_bid = platform->device.malloc<int>(bid.size(), bid.data());
+  auto o_Sij = nrs->strainRate();
+  auto af = nrs->aeroForces(o_bid, o_Sij);
+  const auto fw = af->total();
+  delete af;
+  o_Sij.free();
+  o_bid.free();
+
+  auto o_cls = nrs->scalar->o_solution("cls");
+  auto o_w = platform->deviceMemoryPool.reserve<dfloat>(N);
+  mult(N, mesh->o_LMM, o_cls, o_w); // liquid-weighted mass
+  const dfloat vol = platform->linAlg->sum(N, o_w, comm);
+  const dfloat xd = platform->linAlg->innerProd(N, o_w, mesh->o_x, comm) / vol;
+  const dfloat ud = platform->linAlg->innerProd(N, o_w, nrs->fluid->o_U, comm) / vol;
+  const dfloat yd = platform->linAlg->innerProd(N, o_w, mesh->o_y, comm) / vol;
+  const dfloat zd = platform->linAlg->innerProd(N, o_w, mesh->o_z, comm) / vol;
+  const dfloat rd = std::sqrt(yd * yd + zd * zd); // drop centroid distance from the axis
+  auto o_u2 = platform->deviceMemoryPool.reserve<dfloat>(N);
+  platform->linAlg->magSqrVector(N, off, nrs->fluid->o_U, o_u2);
+  const dfloat umax = std::sqrt(platform->linAlg->max(N, o_u2, comm));
+
+  const double q = 0.5 / rhoRatio * M_PI / 4.0; // 0.5 rho_a U^2 pi d^2/4, U = 1
+  if (platform->comm.mpiRank() == 0) {
+    static FILE *fo = nullptr;
+    if (!fo) {
+      fo = fopen("sapdrop.dat", platform->options.getArgs("RESTART FILE NAME").empty() ? "w" : "a");
+      fprintf(fo, "# t step u_in(t) Cx Cy Cz Cx_wall Cx_st vol_drop x_drop off_axis_drop ux_drop umax\n");
+    }
+    const double u = uin * std::tanh(time / tramp);
+    fprintf(fo, "%.6f %d %.4f %.6e %.6e %.6e %.6e %.6e %.6e %.6e %.3e %.6e %.6e\n", time, tstep, u,
+            (fw[0] - Fst[0]) / q, (fw[1] - Fst[1]) / q, (fw[2] - Fst[2]) / q, fw[0] / q, Fst[0] / q, vol, xd,
+            rd, ud, umax);
+    fflush(fo);
+  }
+}
+
+void UDF_ExecuteStep(double time, int tstep)
+{
+  lvlSet::solve(time);
+  if (tstep % reportInterval == 0 || nrs->lastStep) {
+    report(time, tstep);
+  }
+}

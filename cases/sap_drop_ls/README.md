@@ -1,0 +1,45 @@
+# Sporangium + sap drop in an air stream (nekRS-LS)
+
+Step 2 of the Pilobolus drag study. Same body-fitted sporangium as `cases/body_cd_bf`, but
+here the sap is a liquid drop (nekRS-LS conservative level set, water/air properties)
+attached to the downstream side, so its shape and position come from the flow.
+
+## Model
+
+- Units: d, U and the liquid density. `setup.py` converts the physical inputs (d, air Re,
+  drop volume) into Re_l = 15 Re_air, We_l, rho_l/rho_a = 833, mu_l/mu_a = 55.6.
+- Meshes: `sphere_ls.re2` (18 088 elements) and `hemi_ls.re2` (19 488 elements), made with
+  `scripts/sphere_ogrid_mesh.py --n 10`, which is finer around the body than `body_cd_bf`.
+- Drop start: a sphere of `ratio` x the sporangium volume, contact radius 0.55 r_drop, on
+  the downstream side.
+- Inflow: ramps up as tanh(t / 3).
+- Wall: the level set is zeroNeumann there, i.e. a 90 deg contact angle. nekRS-LS has no
+  wetting model, so the contact line can slide.
+- Force on sporangium + drop: F = F_wall - integral of the surface-tension force density.
+  The second term removes the contact-line pull, so a drop at rest gives F = 0.
+- Output: `sapdrop.dat` with C_x, C_y, C_z, the wall and surface-tension parts, drop
+  volume, centroid x, centroid distance from the axis, drop u_x and max |u|.
+
+## Gates (in order)
+
+| Gate | Case | Pass |
+|---|---|---|
+| 1 | `gate1_static_drop/base`, `/ffix`: free static drop, without and with `farFieldFix` | dp within 5 % of 2/(We R); volume within 1e-3; max \|u\| < 0.4 capillary units by t = 2 and falling. 0.4 is 1 % of U for the Re 100 flow case. The 2026-12-16 laptop run (base) had 5-11 and failed |
+| 2 | `setup.py ... --static`: drop on the sporangium, no flow | \|C_x\| < 0.01; drop stays attached (x_drop steady); max \|u\| < 0.01 U |
+| 3 | `setup.py ...`: Re 100, d 282 um, ratio 0.5 | steady C_x after the ramp; compare with the bare-sphere C_D from `body_cd_bf` |
+
+Make run directories (names like `sphere_d282_re100_v0.5[_static]`):
+
+    python3 setup.py --shape sphere --d_um 282 --Re 100 --ratio 0.5 --static
+    python3 setup.py --shape sphere --d_um 282 --Re 100 --ratio 0.5
+
+Run on Tuolumne with `NEKRS_HOME` set to the nekRS-LS install, inside a pdebug allocation:
+
+    ../../scripts/run_tuo_gpus.sh gate1_static_drop/base gate1_static_drop/ffix
+
+## Cost
+
+The capillary time-step limit sets dt. With the smallest GLL spacing at the wall it is
+1.7e-4 d/U at Re 100, which means about 80 000 steps for gate 2 and 240 000 for t = 40.
+Check the s/step reported by gate 1 before planning the flow runs. They will need pbatch,
+or pdebug restarts from the checkpoints written every 1/8 of the run.

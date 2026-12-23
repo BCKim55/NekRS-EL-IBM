@@ -29,10 +29,7 @@ Run directories (one per shape and Re; `body.re2` links the chosen mesh):
 On Tuolumne, inside `flux alloc -q pdebug -N 1 -B ufl -t 60m`, run up to 4 at once, one
 GPU each (logs in `<dir>/run.log`):
 
-    ./run_tuo.sh sphere_re100 sphere_re200 hemi_re100 hemi_re200
-
-`run_tuo.sh` pins each run with `RUN_PREFIX="env ROCR_VISIBLE_DEVICES=<slot>"`.
-Without it, an interactive flux alloc puts every task on GPU 3.
+    ../../scripts/run_tuo_gpus.sh sphere_re100 sphere_re200 hemi_re100 hemi_re200
 
 Reference C_D for the sphere (no standard correlation exists for the hemisphere):
 

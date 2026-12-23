@@ -1,0 +1,36 @@
+// liquid drop (cls = 1 inside): signed distance to a sphere of radius R centred at (xc, 0, 0)
+@kernel void dropIC(const dlong N,
+                    const dfloat R,
+                    const dfloat xc,
+                    @ restrict const dfloat *X,
+                    @ restrict const dfloat *Y,
+                    @ restrict const dfloat *Z,
+                    @ restrict dfloat *S)
+{
+  for (dlong n = 0; n < N; ++n; @tile(p_blockSize, @outer, @inner)) {
+    const dfloat x = X[n] - xc;
+    S[n] = R - sqrt(x * x + Y[n] * Y[n] + Z[n] * Z[n]);
+  }
+}
+
+// out[n] = a[n] * b[n]
+@kernel void mult(const dlong N, @ restrict const dfloat *a, @ restrict const dfloat *b, @ restrict dfloat *out)
+{
+  for (dlong n = 0; n < N; ++n; @tile(p_blockSize, @outer, @inner)) {
+    out[n] = a[n] * b[n];
+  }
+}
+
+void udfDirichlet(bcData *bc)
+{
+  const dfloat u = p_uin * tanh(bc->time / p_tramp); // ramped inflow, so the drop is not hit impulsively
+  if (isField("fluid velocity")) {
+    bc->uxFluid = u;
+    bc->uyFluid = 0.0;
+    bc->uzFluid = 0.0;
+  } else if (isField("scalar tls")) {
+    bc->sScalar = -p_sfar; // air
+  } else if (isField("scalar cls")) {
+    bc->sScalar = 0.0;
+  }
+}
