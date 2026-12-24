@@ -57,3 +57,27 @@ Tear runs stop at t = 40 (wall cells at the tail are thinner, so dt is smaller).
 
     ./setup.sh tear1.0 20 50 100 200
     ./setup.sh tear1.5 20 50 100 200
+
+## Sporangium + attached sap ("snowman")
+
+`./setup.sh snow<V> [Re ...]` maps `sphere.re2` in `usrdat2` (`snow.usr`) to the sporangium (d = 1) with a
+sap sphere of V times its volume attached downstream: r_s = 0.5 V^(1/3), contact radius r_c = 0.55 r_s
+(the gate 2 drop of `cases/sap_drop_ls`; V = 0.5 is ≈ 5.9 nL at d 282 µm, Video S3 shows ≤ 6.5 nL at 1.2 ms).
+The mesh origin is the centre of the contact circle, so the sporangium centre is at x = −a and the sap
+centre at x = +b (a = sqrt(0.25 − r_c²), b = sqrt(r_s² − r_c²)). Both spheres contain the origin, so the
+union is star-shaped and R(e) = max(t1, t2) along each direction; the neck lies on x = 0, which is an
+element face plane of `sphere.re2`, so no element straddles the corner. Same blend as the teardrop,
+r' = r + (R − 0.5)(1 − s)², det = (r'/r)² dr'/dr: min 0.23 (V = 0.5) and 0.36 (V = 1), at the neck.
+The wall elements at the neck have corner angles of about 26° (sporangium side) and 33° (sap side).
+Frontal area and the C_D reference stay πd²/4 (the sap sphere is narrower than the sporangium).
+
+| V | r_s | r_c | centre distance | length |
+|---|---|---|---|---|
+| 0.5 | 0.397 | 0.218 | 0.781 | 1.68 d |
+| 1.0 | 0.500 | 0.275 | 0.835 | 1.84 d |
+
+    ./setup.sh snow0.5 20 50 100 200
+    ./setup.sh snow1.0 20 50 100 200
+
+Slices of every mapped mesh: `scripts/plot_mapped_mesh.py out.png snow0.5 snow0.5:-0.35,0.55,-0.05,0.62 snow1.0`
+(`docs/img/snowman_mesh.png`).

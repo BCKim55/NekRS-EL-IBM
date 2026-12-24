@@ -1,0 +1,49 @@
+c-----------------------------------------------------------------------
+c     Snowman: sporangium (d = 1) + attached sap sphere, sphere.re2 mapped
+c     radially about the origin, which is the centre of the contact circle.
+c     Sap volume = VR x sporangium volume: rs = 0.5 VR^(1/3), contact
+c     radius rc = 0.55 rs; centres at x = -a (sporangium), +b (sap).
+c     Both spheres contain the origin, so the union is star-shaped:
+c     R(e) = max(t1, t2), t = e.c + sqrt((e.c)^2 - |c|^2 + r^2).
+c     The neck (R kink) lies on x = 0, an element face plane of sphere.re2.
+c     r' = r + (R - 0.5) (1 - s)^2 as in tear.usr; det = (r'/r)^2 dr'/dr > 0.
+      subroutine usrdat
+      return
+      end
+c-----------------------------------------------------------------------
+      subroutine usrdat2
+      include 'SIZE'
+      include 'TOTAL'
+      real vr, rout, rs, rc, a, b, xx, yy, zz, rr
+      real ex, t1, t2, rb, ss, rn
+      parameter (vr = VOLVAL, rout = 3.0)
+      integer i, ntot
+      rs = 0.5*vr**(1.0/3.0)
+      rc = 0.55*rs
+      a = sqrt(0.25 - rc*rc)
+      b = sqrt(rs*rs - rc*rc)
+      ntot = lx1*ly1*lz1*nelv
+      do i = 1, ntot
+         xx = xm1(i,1,1,1)
+         yy = ym1(i,1,1,1)
+         zz = zm1(i,1,1,1)
+         rr = sqrt(xx*xx + yy*yy + zz*zz)
+         if (rr .lt. rout) then
+            ex = xx/rr
+            t1 = -a*ex + sqrt(a*a*ex*ex - a*a + 0.25)
+            t2 =  b*ex + sqrt(b*b*ex*ex - b*b + rs*rs)
+            rb = max(t1, t2)
+            ss = max((rr - 0.5)/(rout - 0.5), 0.0)
+            rn = rr + (rb - 0.5)*(1.0 - ss)**2
+            xm1(i,1,1,1) = xx*rn/rr
+            ym1(i,1,1,1) = yy*rn/rr
+            zm1(i,1,1,1) = zz*rn/rr
+         endif
+      enddo
+      return
+      end
+c-----------------------------------------------------------------------
+      subroutine usrdat3
+      return
+      end
+c-----------------------------------------------------------------------
