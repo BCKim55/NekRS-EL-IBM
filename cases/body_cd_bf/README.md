@@ -81,3 +81,16 @@ Frontal area and the C_D reference stay πd²/4 (the sap sphere is narrower than
 
 Slices of every mapped mesh: `scripts/plot_mapped_mesh.py out.png snow0.5 snow0.5:-0.35,0.55,-0.05,0.62 snow1.0`
 (`docs/img/snowman_mesh.png`).
+
+Results (Tuolumne pdebug, N = 7, t = 40; C_D changes < 0.05 % between t = 20 and 40, side forces ~1e-8):
+
+| Re | snow0.5 C_D (C_D,p / C_D,v) | snow1.0 C_D (C_D,p / C_D,v) | sphere |
+|---|---|---|---|
+| 20 | 3.0467 (1.0258 / 2.0208) | 3.4075 (1.1037 / 2.3038) | 2.7295 |
+| 50 | 1.6990 (0.6413 / 1.0578) | 1.9010 (0.6857 / 1.2153) | 1.5806 |
+| 100 | 1.1306 (0.4783 / 0.6523) | 1.2643 (0.5093 / 0.7550) | 1.0906 |
+| 200 | 0.7716 (0.3729 / 0.3987) | 0.8596 (0.3933 / 0.4663) | 0.7722 |
+
+Range (d 282 µm, 10 m/s, 30°, sporangium 16.13 µg): shape only 0.70 m (snow0.5) and 0.64 m (snow1.0);
+with the sap mass (5.87 / 11.74 µg of water) 0.93 m and 1.04 m, against 0.97 m and 1.19 m for the sphere
+C_D with the same added mass.
